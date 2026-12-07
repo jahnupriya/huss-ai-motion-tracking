@@ -1,6 +1,6 @@
-# HUSS 💚
+# HUSSHUSS!
 
-Saw the Huss Huss trend and thought... why not make a project out of it? 😂
+Saw the Huss Huss trend and thought... why not make a project out of it? :)
 
 A fun little project built with Python, OpenCV and MediaPipe.
 
