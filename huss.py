@@ -4,6 +4,9 @@ import mediapipe as mp
 import time
 import math
 import random
+from pathlib import Path
+
+import pygame
 
 # ==========================================
 # DAB TRACKING - RECREATION OF THE REEL
@@ -29,6 +32,35 @@ HUSS_COLOURS = [
     (200, 130, 255),
     (100, 240, 255)
 ]
+
+# ==========================================
+# HUSS SOUND
+# ==========================================
+
+# Keep huss-huss-huss.mp3 in the same folder as this file.
+AUDIO_PATH = Path(__file__).resolve().parent / "huss-huss-huss.mp3"
+
+huss_sound = None
+huss_channel = None
+
+try:
+    # Initialise the mixer before starting the camera loop.
+    if not pygame.mixer.get_init():
+        pygame.mixer.init()
+
+    if AUDIO_PATH.is_file():
+        huss_sound = pygame.mixer.Sound(str(AUDIO_PATH))
+        huss_sound.set_volume(1.0)
+        huss_channel = pygame.mixer.Channel(0)
+        print(f"HUSS sound loaded: {AUDIO_PATH.name}")
+    else:
+        print(
+            f"Audio file not found: {AUDIO_PATH}. "
+            "Put huss-huss-huss.mp3 beside huss.py."
+        )
+except pygame.error as audio_error:
+    print(f"Audio could not be started: {audio_error}")
+    print("The app will run without sound.")
 
 # ==========================================
 # MEDIAPIPE SETUP
@@ -73,6 +105,10 @@ last_hit = {"Left": 0, "Right": 0}
 dabs = 0
 best_speed = 0.0
 current_speed = 0.0
+
+# Every accepted swipe adds one sound to this queue.
+# Sounds play one after another, so none are cut off or lost.
+pending_huss_sounds = 0
 
 popup_until = 0
 popup_position = (450, 330)
@@ -385,6 +421,20 @@ try:
 
                                 last_hit[side] = now
 
+                                # One sound for EVERY accepted swipe / HUSS event.
+                                # If several events happen close together, queue them
+                                # so every sound plays once, without overlapping.
+                                if huss_sound is not None and huss_channel is not None:
+                                    pending_huss_sounds += 1
+                                    print(
+                                        f"HUSS event #{dabs}: "
+                                        f"sound queued ({pending_huss_sounds} waiting)."
+                                    )
+                                else:
+                                    print(
+                                        f"HUSS event #{dabs}, but no sound is loaded."
+                                    )
+
                                 popup_until = now + 0.8
                                 popup_position = (
                                     x,
@@ -408,6 +458,21 @@ try:
 
         else:
             previous.clear()
+
+        # Play one queued sound for each accepted swipe / HUSS event.
+        # A sound already playing is allowed to finish before the next starts.
+        if (
+            pending_huss_sounds > 0
+            and huss_sound is not None
+            and huss_channel is not None
+            and not huss_channel.get_busy()
+        ):
+            huss_channel.play(huss_sound)
+            pending_huss_sounds -= 1
+            print(
+                "HUSS sound playing. "
+                f"Queued sounds remaining: {pending_huss_sounds}"
+            )
 
         # ==================================
         # TOP INFORMATION
@@ -467,4 +532,7 @@ finally:
     pose.close()
     cv2.destroyAllWindows()
 
-    print("\nDab Tracking closed.")
+    if pygame.mixer.get_init():
+        pygame.mixer.quit()
+
+    print("\nHUSSHUSS closed.")
